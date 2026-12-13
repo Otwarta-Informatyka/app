@@ -3,54 +3,6 @@
     use PhpAmqpLib\Connection\AMQPStreamConnection;
     use PhpAmqpLib\Message\AMQPMessage;
 
-function flush_dead_letter_queue($rabbit_mq_host, $rabbit_mq_port, $rabbit_mq_user, $rabbit_mq_password, $pdo): bool
-{
-
-    try {
-        $connection = new AMQPStreamConnection($rabbit_mq_host, $rabbit_mq_port, $rabbit_mq_user, $rabbit_mq_password);
-        $channel = $connection->channel();
-
-        $db_query = $pdo->prepare('UPDATE SUBMISSIONS SET is_in_dlq=1, score=0, score_percentage=0 WHERE SUBMISSION_ID=:sid');
-
-        while (true) {
-            $msg = $channel->basic_get('esit.dlq', false);
-            if ($msg === null) {
-                break;
-            }
-
-            $json = json_decode($msg->getBody(), true);
-
-            $sid = filter_var(
-                $json['submission_id'] ?? null,
-                FILTER_VALIDATE_INT
-            );
-
-            if ($sid === false || $sid <= 0) {
-                $msg->reject(false);
-                continue;
-            }
-
-            try {
-                $db_query->execute(['sid' => $sid]);
-            } catch (Throwable $t) {
-                extended_exception_handler($t);
-                $msg->nack(true);
-                return false;
-            }
-        }
-
-        if ($msg != null) {
-            $msg->ack();
-        }
-        $channel->close();
-        $connection->close();
-        return true;
-    } catch (Throwable $t) {
-        extended_exception_handler($t);
-        return false;
-    }
-}
-
     $ident = content_type_identification('dbt');
     $sid = (filter_var($_GET['sid'] ?? 0, FILTER_VALIDATE_INT) > 0) ? $_GET['sid'] : 0;
 if ($sid <= 0) {

@@ -107,7 +107,7 @@
                     $resultdest = "formresult";
                     break;
                 case 8:
-                    $contenttype = content_type_identification('dbt');
+                    $problem = content_type_identification('dbt');
                     $resultdest = "dbtresult";
                     break;
                 default:

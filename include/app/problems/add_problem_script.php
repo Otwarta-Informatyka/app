@@ -241,7 +241,6 @@ function sql_result_signature(string $json): array
     $rows = [];
 
     foreach ($data->rows as $row) {
-
         if (
             !is_array($row)
             || count($row) !== $data->columns
@@ -254,20 +253,16 @@ function sql_result_signature(string $json): array
         $values = [];
 
         foreach ($row as $value) {
-
             if (
                 $value === null
                 || is_int($value)
                 || is_string($value)
             ) {
                 $values[] = $value;
-
             } elseif (is_float($value) && is_finite($value)) {
-
                 $values[] = [
                     'real' => bin2hex(pack('E', $value))
                 ];
-
             } elseif (
                 is_object($value)
                 && count(get_object_vars($value)) === 1
@@ -279,11 +274,9 @@ function sql_result_signature(string $json): array
                     '0123456789abcdef'
                 ) === strlen($value->blob_hex)
             ) {
-
                 $values[] = [
                     'blob_hex' => $value->blob_hex
                 ];
-
             } else {
                 throw new InvalidArgumentException(
                     "Invalid SQL result value"
@@ -481,13 +474,11 @@ try {
             throw new Exception("Cannot create form PDF file");
         }
     } elseif ($problem_type === 8) {
-        if (!isset($_FILES['alg_file']) || !is_array($_FILES['alg_file']) || !process_alg_check($_FILES['alg_file'], "pdf")) 
-        {
+        if (!isset($_FILES['alg_file']) || !is_array($_FILES['alg_file']) || !process_alg_check($_FILES['alg_file'], "pdf")) {
             throw new Exception("Invalid PDF file");
         }
 
-        if (!isset($_FILES['dbt_database']) || !is_array($_FILES['dbt_database']) || !process_alg_check($_FILES['dbt_database'], "sqlite")) 
-        {
+        if (!isset($_FILES['dbt_database']) || !is_array($_FILES['dbt_database']) || !process_alg_check($_FILES['dbt_database'], "sqlite")) {
             throw new Exception("Invalid SQLite file");
         }
 
@@ -510,8 +501,7 @@ try {
             throw new Exception("Invalid model query");
         }
 
-        if (!is_string($expected) || strlen($expected) >= 1024 * 1024) 
-        {
+        if (!is_string($expected) || strlen($expected) >= 1024 * 1024) {
             throw new Exception("Invalid expected result");
         }
 
@@ -604,7 +594,6 @@ try {
             'querycontent' => $model_query,
             'pid' => $content_id
         ]);
-
     } else {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

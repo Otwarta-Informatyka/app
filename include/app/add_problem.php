@@ -342,7 +342,7 @@ if ($isfound != 1) {
             <h2 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Model query")); ?></h2>
             <input type="hidden" name="dbt_expected_result" id="dbt_expected_result"/>
             <textarea id="dbt_model_query_sql_editor_content" name="dbt_model_query_sql_editor_content" style="display: none;" readonly></textarea>
-			<div style="display: flex;">
+            <div style="display: flex;">
                 <div id="dbt_model_query_sql_editor" style="position: relative; flex: 1; height: 60vmin; width: 50%; margin-left: 2.5%; border-radius: 2vmin;"></div>
                 <div style="margin-left: 2.5%; margin-right: 2.5%; flex: 1; max-width: 45%; overflow: auto;">
                     <h5>Query result</h5>
@@ -357,9 +357,9 @@ if ($isfound != 1) {
                 </div>
             </div>
             <script>
-				var editor = ace.edit("dbt_model_query_sql_editor");
-				editor.setTheme("ace/theme/<?php echo(str_replace('.css', '', $settings->{'code_editor_theme'})); ?>");
-				editor.session.setMode("ace/mode/sql");
+                var editor = ace.edit("dbt_model_query_sql_editor");
+                editor.setTheme("ace/theme/<?php echo(str_replace('.css', '', $settings->{'code_editor_theme'})); ?>");
+                editor.session.setMode("ace/mode/sql");
 
                 function create_sql_worker()
                 {

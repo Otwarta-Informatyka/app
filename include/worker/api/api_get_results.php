@@ -150,7 +150,6 @@ function evaluate($submission, $pdo): void
             $sm['anws_syserror'] = 0;
 
             if (($submission['submission_lang'] ?? null) === 'sql') {
-
                 switch ($sm['returncode']) {
                     case 0:
                         try {
@@ -173,7 +172,6 @@ function evaluate($submission, $pdo): void
                                 : ($sm['anws_correct'] > 0
                                     ? "Partially correct query result"
                                     : "Incorrect query result");
-
                         } catch (Throwable $t) {
                             extended_exception_handler($t);
                             $sm = set_system_error($sm);
@@ -289,7 +287,6 @@ function sql_result_signature(string $json): array
     $rows = [];
 
     foreach ($data->rows as $row) {
-
         if (
             !is_array($row)
             || count($row) !== $data->columns
@@ -302,20 +299,16 @@ function sql_result_signature(string $json): array
         $values = [];
 
         foreach ($row as $value) {
-
             if (
                 $value === null
                 || is_int($value)
                 || is_string($value)
             ) {
                 $values[] = $value;
-
             } elseif (is_float($value) && is_finite($value)) {
-
                 $values[] = [
                     'real' => bin2hex(pack('E', $value))
                 ];
-
             } elseif (
                 is_object($value)
                 && count(get_object_vars($value)) === 1
@@ -327,11 +320,9 @@ function sql_result_signature(string $json): array
                     '0123456789abcdef'
                 ) === strlen($value->blob_hex)
             ) {
-
                 $values[] = [
                     'blob_hex' => $value->blob_hex
                 ];
-
             } else {
                 throw new InvalidArgumentException(
                     "Invalid SQL result value"

@@ -112,7 +112,6 @@ if (($row = $db_query->fetch()) && !(check_problemset_availability($row['problem
 }
 
 try {
-
     if ($sid && has_permission('main.solutions.exec.recheck')) {
         $db_query = $pdo->prepare('SELECT * FROM SUBMISSIONS WHERE SUBMISSION_ID=:sid');
         $db_query->execute(['sid' => $sid]);
@@ -175,12 +174,12 @@ if (isset($_GET['mode'])) {
     $db_query = $pdo->prepare('SELECT * FROM ALG_TEST_LIST WHERE problem_id=:pid');
     $db_query->execute(['pid' => $pid]);
 
-    while ($row = $db_query->fetch()) {
-        array_push($tests, $row);
-    }
-    if (count($tests) < 1) {
-        kick();
-    }
+while ($row = $db_query->fetch()) {
+    array_push($tests, $row);
+}
+if (count($tests) < 1) {
+    kick();
+}
 
 try {
     $myObj = new stdClass();
