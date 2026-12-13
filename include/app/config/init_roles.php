@@ -46,6 +46,7 @@ function load_initial_roles($pdo, $roles_set = null): bool
                 'main.display.testresult.user',
                 'main.display.ctfresult.user',
                 'main.display.formresult.user',
+                'main.display.dbtresult.user',
                 'main.display.problem',
                 'main.display.channel',
                 'main.social.star_content',

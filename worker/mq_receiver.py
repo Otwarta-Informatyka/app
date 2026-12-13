@@ -15,12 +15,13 @@ import compilers.cpp
 import compilers.java
 import compilers.python
 import compilers.rust
+import compilers.sql
 import tests.run as tests
 from api.config import config
 from obj.submission import Submission
 
 
-SUPPORTED_LANGUAGES = {"py", "cpp", "java", "rs"}
+SUPPORTED_LANGUAGES = {"py", "cpp", "java", "rs", "sql"}
 ENFORCED_TESTING = True
 ENFORCED_LANDLOCK = True
 QUIET_TESTING = False
@@ -142,6 +143,10 @@ def start_execution(logger, submission):
     elif submission.submission_lang == "rs":
         logger.info("Executing RUST script.")
         if not api.lib.send(compilers.rust.run(submission), submission):
+            raise Exception("API usage failed")
+    elif submission.submission_lang == "sql":
+        logger.info("Performing SQL solution tests.")
+        if not api.lib.send(compilers.sql.run(submission), submission):
             raise Exception("API usage failed")
     else:
         raise Exception(f"Unsupported language: {submission.submission_lang}")

@@ -59,6 +59,7 @@ function process_form_create_root(int $pid): bool
     try {
         ensure_directory(__DIR__ . '/../../../include/worker/alg/' . (int)$pid);
         ensure_directory(__DIR__ . '/../../../include/worker/alg/' . (int)$pid . "/pdf");
+        ensure_directory(__DIR__ . '/../../../include/worker/alg/' . (int)$pid . "/sqlite");
     } catch (Throwable $t) {
         extended_exception_handler($t);
         return false;
@@ -207,6 +208,97 @@ function process_ctf_private_file(
     }
 }
 
+function sql_result_signature(string $json): array
+{
+    if (PHP_INT_SIZE !== 8 || strlen($json) > 1024 * 1024) {
+        throw new RuntimeException(
+            "Invalid SQL result size or platform"
+        );
+    }
+
+    $data = json_decode(
+        $json,
+        false,
+        8,
+        JSON_THROW_ON_ERROR
+    );
+
+    if (
+        !is_object($data)
+        || count(get_object_vars($data)) !== 2
+        || !isset($data->columns, $data->rows)
+        || !is_int($data->columns)
+        || $data->columns < 1
+        || $data->columns > 100
+        || !is_array($data->rows)
+        || count($data->rows) > 10000
+    ) {
+        throw new InvalidArgumentException(
+            "Invalid SQL result structure"
+        );
+    }
+
+    $rows = [];
+
+    foreach ($data->rows as $row) {
+
+        if (
+            !is_array($row)
+            || count($row) !== $data->columns
+        ) {
+            throw new InvalidArgumentException(
+                "Invalid SQL result row"
+            );
+        }
+
+        $values = [];
+
+        foreach ($row as $value) {
+
+            if (
+                $value === null
+                || is_int($value)
+                || is_string($value)
+            ) {
+                $values[] = $value;
+
+            } elseif (is_float($value) && is_finite($value)) {
+
+                $values[] = [
+                    'real' => bin2hex(pack('E', $value))
+                ];
+
+            } elseif (
+                is_object($value)
+                && count(get_object_vars($value)) === 1
+                && isset($value->blob_hex)
+                && is_string($value->blob_hex)
+                && strlen($value->blob_hex) % 2 === 0
+                && strspn(
+                    $value->blob_hex,
+                    '0123456789abcdef'
+                ) === strlen($value->blob_hex)
+            ) {
+
+                $values[] = [
+                    'blob_hex' => $value->blob_hex
+                ];
+
+            } else {
+                throw new InvalidArgumentException(
+                    "Invalid SQL result value"
+                );
+            }
+        }
+
+        $rows[] = serialize($values);
+    }
+
+    sort($rows, SORT_STRING);
+
+    return [$data->columns, $rows];
+}
+
     $sid = filter_var($_GET['sid'] ?? null, FILTER_VALIDATE_INT);
 if (!has_permission('main.channels.add_content') || !$sid || $sid <= 0) {
     kick();
@@ -220,7 +312,8 @@ if (!$row) {
     kick();
 }
 
-if (isset($_POST['problem_type']) and $_POST['problem_type'] > 0 and $_POST['problem_type'] <= 5) {
+$problem_type = filter_var($_POST['problem_type'] ?? null, FILTER_VALIDATE_INT);
+if (in_array($problem_type, [1, 2, 3, 4, 5, 8], true)) {
     try {
         $pdo->beginTransaction();
         $db_query = $pdo->prepare('INSERT INTO CONTENT (title, author_id, type, maxattempts, maxpoints, problemset, result_publish_time, publish_time, isarchived) VALUES (:title, :aid, :type, :maxattempts, :maxpoints, :sid, :resultpublishtime, :publishtime, :isarchived)');
@@ -322,20 +415,6 @@ try {
                     throw new Exception("Cannot save ctf files");
                 }
                 break;
-            #case 3:
-            #    $port = 80;
-            #    $exposure_time = filter_var($_POST['ctf_exposure_time_3'] ?? null, FILTER_VALIDATE_INT) ?? 0;
-            #    if (!$exposure_time || $exposure_time <= 1 || $exposure_time >= 61) kick();
-            #
-            #    if (!isset($_FILES['ctf_zip_archive_for_static_pages'])) kick();
-            #    if (!process_alg_check($_FILES['ctf_zip_archive_for_static_pages'], strtolower(pathinfo($_FILES['ctf_zip_archive_for_static_pages']['name'], PATHINFO_EXTENSION)))) kick();
-            #    if (!process_ctf_private_create_root($content_id)) {
-            #        throw new Exception("Cannot create ctf directories");
-            #    }
-            #    if (!process_ctf_private_file($_FILES['ctf_zip_archive_for_static_pages'], $content_id)) {
-            #        throw new Exception("Cannot save ctf files");
-            #    }
-            #    break;
             default:
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
@@ -401,6 +480,131 @@ try {
         if (!process_alg_content($_FILES['alg_file'], "pdf", $content_id)) {
             throw new Exception("Cannot create form PDF file");
         }
+    } elseif ($problem_type === 8) {
+        if (!isset($_FILES['alg_file']) || !is_array($_FILES['alg_file']) || !process_alg_check($_FILES['alg_file'], "pdf")) 
+        {
+            throw new Exception("Invalid PDF file");
+        }
+
+        if (!isset($_FILES['dbt_database']) || !is_array($_FILES['dbt_database']) || !process_alg_check($_FILES['dbt_database'], "sqlite")) 
+        {
+            throw new Exception("Invalid SQLite file");
+        }
+
+        $header = file_get_contents($_FILES['dbt_database']['tmp_name'], false, null, 0, 16);
+
+        if ($header !== "SQLite format 3\0") {
+            throw new Exception("Invalid SQLite header");
+        }
+
+        $model_query = $_POST['dbt_model_query_sql_editor_content'] ?? null;
+        $expected = $_POST['dbt_expected_result'] ?? null;
+
+        if (
+            !is_string($model_query)
+            || trim($model_query) === ''
+            || strlen($model_query) > 65535
+            || str_contains($model_query, "\0")
+            || preg_match('//u', $model_query) !== 1
+        ) {
+            throw new Exception("Invalid model query");
+        }
+
+        if (!is_string($expected) || strlen($expected) >= 1024 * 1024) 
+        {
+            throw new Exception("Invalid expected result");
+        }
+
+        sql_result_signature($expected);
+
+        $root = __DIR__
+            . '/../../../include/worker/alg/'
+            . (int)$content_id;
+
+        foreach (['pdf', 'sqlite', 'out'] as $dir) {
+            ensure_directory($root . '/' . $dir);
+        }
+
+        $db_query = $pdo->prepare(
+            'INSERT INTO ALG_TEST_LIST
+            (test_author_id, problem_id, max_time, max_memory, weight)
+            VALUES (:aid, :pid, :time, :memory, :weight)'
+        );
+
+        $db_query->execute([
+            'aid' => $_SESSION['AUTH_ID'],
+            'pid' => $content_id,
+            'time' => 16,
+            'memory' => 256,
+            'weight' => 1
+        ]);
+
+        $test_id = (int)$pdo->lastInsertId();
+        $pdf_path = process_alg_content(
+            $_FILES['alg_file'],
+            "pdf",
+            $content_id
+        );
+
+        if ($pdf_path === null) {
+            throw new Exception("Cannot save PDF file");
+        }
+
+        $dbt_written_files[] = $pdf_path;
+
+        $db_path = process_alg_file(
+            $_FILES['dbt_database'],
+            "sqlite",
+            $content_id,
+            $test_id
+        );
+
+        if ($db_path === null) {
+            throw new Exception("Cannot save database");
+        }
+
+        $dbt_written_files[] = $db_path;
+
+        $output_file = $root
+            . '/out/'
+            . $test_id
+            . '.out';
+
+        $temporary = tempnam(
+            $root . '/out',
+            'result-'
+        );
+
+        if ($temporary === false) {
+            throw new Exception(
+                "Cannot create expected result file"
+            );
+        }
+
+        $dbt_written_files[] = $temporary;
+
+        $expected .= "\n";
+
+        if (
+            file_put_contents($temporary, $expected)
+                !== strlen($expected)
+            || !rename($temporary, $output_file)
+        ) {
+            throw new Exception("Cannot save expected result");
+        }
+
+        $dbt_written_files[] = $output_file;
+
+        $db_query = $pdo->prepare(
+            'UPDATE CONTENT SET comment=:querycontent
+            WHERE CONTENT_ID=:pid'
+        );
+
+        $db_query->execute([
+            'querycontent' => $model_query,
+            'pid' => $content_id
+        ]);
+
     } else {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

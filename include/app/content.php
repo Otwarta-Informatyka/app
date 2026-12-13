@@ -74,6 +74,9 @@ switch ($problemtype) {
     case 7:
         include(__DIR__ . '/../../include/app/content/content_article.php');
         break;
+    case 8:
+        include(__DIR__ . '/../../include/app/problemtypes/dbtquest.php');
+        break;
     default:
         kick();
         break;

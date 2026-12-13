@@ -409,6 +409,10 @@
                             $problem = content_type_identification('opn');
                             $resultdest = "formresult";
                             break;
+                        case 8:
+                            $problem = content_type_identification('dbt');
+                            $resultdest = "dbtresult";
+                            break;
                         default:
                             $problem = content_type_identification('unk');
                             break;

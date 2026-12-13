@@ -149,6 +149,57 @@ function evaluate($submission, $pdo): void
             $sm['anws_resource'] = 0;
             $sm['anws_syserror'] = 0;
 
+            if (($submission['submission_lang'] ?? null) === 'sql') {
+
+                switch ($sm['returncode']) {
+                    case 0:
+                        try {
+                            $expected = stream_get_contents(
+                                $checkfile,
+                                1024 * 1024 + 1
+                            );
+
+                            $actual = $sm['result'] ?? null;
+
+                            if ($expected === false || !is_string($actual)) {
+                                throw new RuntimeException("Missing SQL result");
+                            }
+
+                            [$sm['anws_correct'], $sm['anws_wrong']] =
+                                compare_sql_results($expected, $actual);
+
+                            $sm['comment'] = $sm['anws_wrong'] === 0
+                                ? "OK"
+                                : ($sm['anws_correct'] > 0
+                                    ? "Partially correct query result"
+                                    : "Incorrect query result");
+
+                        } catch (Throwable $t) {
+                            extended_exception_handler($t);
+                            $sm = set_system_error($sm);
+                        }
+
+                        break;
+
+                    case 1:
+                        $sm['anws_wrong'] = 1;
+                        $sm['comment'] = "Execution error";
+                        break;
+
+                    case 137:
+                        $sm['anws_resource'] = 1;
+                        $sm['comment'] = "Resource limit exceeded";
+                        break;
+
+                    default:
+                        $sm = set_system_error($sm);
+                }
+
+                fclose($checkfile);
+                save_test_result($sm, $submission, $pdo);
+                continue;
+            }
+
             while (($correctanswer = fgets($checkfile)) !== false) {
                 if (feof($checkfile) && trim($correctanswer) === "") {
                     break;
@@ -203,6 +254,134 @@ function setup_filesystem($submission): void
         unlink(__DIR__ . "/../solutions/" . $submission['submission_id'] . "/" . $submission['submission_id'] . "_result.zip");
         raise_error_and_die();
     }
+}
+
+function sql_result_signature(string $json): array
+{
+    if (PHP_INT_SIZE !== 8 || strlen($json) > 1024 * 1024) {
+        throw new RuntimeException(
+            "Invalid SQL result size or platform"
+        );
+    }
+
+    $data = json_decode(
+        $json,
+        false,
+        8,
+        JSON_THROW_ON_ERROR
+    );
+
+    if (
+        !is_object($data)
+        || count(get_object_vars($data)) !== 2
+        || !isset($data->columns, $data->rows)
+        || !is_int($data->columns)
+        || $data->columns < 1
+        || $data->columns > 100
+        || !is_array($data->rows)
+        || count($data->rows) > 10000
+    ) {
+        throw new InvalidArgumentException(
+            "Invalid SQL result structure"
+        );
+    }
+
+    $rows = [];
+
+    foreach ($data->rows as $row) {
+
+        if (
+            !is_array($row)
+            || count($row) !== $data->columns
+        ) {
+            throw new InvalidArgumentException(
+                "Invalid SQL result row"
+            );
+        }
+
+        $values = [];
+
+        foreach ($row as $value) {
+
+            if (
+                $value === null
+                || is_int($value)
+                || is_string($value)
+            ) {
+                $values[] = $value;
+
+            } elseif (is_float($value) && is_finite($value)) {
+
+                $values[] = [
+                    'real' => bin2hex(pack('E', $value))
+                ];
+
+            } elseif (
+                is_object($value)
+                && count(get_object_vars($value)) === 1
+                && isset($value->blob_hex)
+                && is_string($value->blob_hex)
+                && strlen($value->blob_hex) % 2 === 0
+                && strspn(
+                    $value->blob_hex,
+                    '0123456789abcdef'
+                ) === strlen($value->blob_hex)
+            ) {
+
+                $values[] = [
+                    'blob_hex' => $value->blob_hex
+                ];
+
+            } else {
+                throw new InvalidArgumentException(
+                    "Invalid SQL result value"
+                );
+            }
+        }
+
+        $rows[] = serialize($values);
+    }
+
+    sort($rows, SORT_STRING);
+
+    return [$data->columns, $rows];
+}
+
+function compare_sql_results(string $expected, string $actual): array
+{
+    [$expected_columns, $expected_rows] = sql_result_signature($expected);
+    [$actual_columns, $actual_rows] = sql_result_signature($actual);
+
+    if ($expected_columns !== $actual_columns) {
+        return [0, max(1, count($expected_rows), count($actual_rows))];
+    }
+
+    $expected_count = count($expected_rows);
+    $actual_count = count($actual_rows);
+
+    $i = $j = $correct = 0;
+
+    while ($i < $expected_count && $j < $actual_count) {
+        $comparison = strcmp($expected_rows[$i], $actual_rows[$j]);
+
+        if ($comparison === 0) {
+            $correct++;
+            $i++;
+            $j++;
+        } elseif ($comparison < 0) {
+            $i++;
+        } else {
+            $j++;
+        }
+    }
+
+    $total = max($expected_count, $actual_count);
+
+    if ($total === 0) {
+        return [1, 0];
+    }
+
+    return [$correct, $total - $correct];
 }
 
 try {

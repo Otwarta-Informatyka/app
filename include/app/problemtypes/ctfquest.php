@@ -100,7 +100,7 @@
 
                 if ($row = $db_query->fetch()) {
                     echo('<br /><div id="active_ctf_container" data-start="' . strtotime($row['start_time'] . ' UTC') . '" data-end="' . strtotime($row['end_time'] . ' UTC') . '">
-                            <a class="forminput_a" href="' . $row['access_url'] . '">Enter the sandbox</a>
+                            <a class="forminput_a" href="' . $row['access_url'] . '" target="_blank">Enter the sandbox</a>
                             <br /><br /><br />
                             <div id="active_ctf_container_progress_bar">
                                 <div id="active_ctf_container_progress_bar_value"></div>

@@ -145,6 +145,10 @@ if ($isfound != 1) {
                 <h3><?php print(content_type_identification('opn')['full_name']); ?></h3><br />
                 <i class="<?php print(content_type_identification('opn')['icon']); ?>" style="color: rgba(0, 0, 0, 0.2);"></i>
             </div>
+            <div class="problem_type_select_flexbox_option" onClick="validate_data(); typeSelect(8);" style="background-color: <?php print(content_type_identification('dbt')['color']); ?>;">
+                <h3><?php print(content_type_identification('dbt')['full_name']); ?></h3><br />
+                <i class="<?php print(content_type_identification('dbt')['icon']); ?>" style="color: rgba(0, 0, 0, 0.2);"></i>
+            </div>
         </div>
     </div>
 </div>
@@ -262,10 +266,6 @@ if ($isfound != 1) {
                         "id" => 2,
                         "title" => __("Dockerfile-customizable gVisor sandbox with one port exposed")
                     ),
-                    array(
-                        "id" => 3,
-                        "title" => __("PHP website hosted inside an nsjail sandbox")
-                    ),
                 ];
                 ?>
             <select name="ctf_template_select" id="ctf_template_select" class="forminput" style="margin-left: 2.5%;" onchange="update_customization(this);">
@@ -320,18 +320,376 @@ if ($isfound != 1) {
                 <h4 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Exposure time in minutes")); ?></h4>
                 <input type="number" class="forminput" style="margin-left: 2.5%;" name="ctf_exposure_time_2"/>
             </div>
-            <div id="ctf_template_customization_no_3" style="display: none;">
-                <h4 class="window_title" style="margin-left: 2.5%;"><?php echo(__("ZIP archive with static pages (.html/.php)")); ?></h4>
-                <input type="file" style="margin-left: 2.5%;" name="ctf_zip_archive_for_static_pages"/>
-                <h4 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Exposure time in minutes")); ?></h4>
-                <input type="number" class="forminput" style="margin-left: 2.5%;" name="ctf_exposure_time_3"/>
-            </div>
             <br />
             <br />
         </div>
         <div class="window" id="ctf_flag">
             <h2 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Flag")); ?> (Capture The Flag)</h2>
             <input type="text" name="ctf_flag" placeholder="<?php echo(__("Correct flag")); ?>" class="forminput" style="margin-left: 2.5%; width: 91.75%;" required />
+            <br />
+            <br />
+        </div>
+        <div class="window" id="dbt_database_file">
+            <h2 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Initial database")); ?></h2>
+            <input type="file" style="margin-left: 2.5%;" name="dbt_database" accept=".sqlite"/>
+            <br />
+            <br />
+            <br />
+        </div>
+        <div class="window" id="dbt_model_query">
+            <script src="/include/js/ace-builds/src/ace.js" type="text/javascript" charset="utf-8"></script>
+            <script src="/include/js/sql.js/dist/sql-wasm.js"></script>
+            <h2 class="window_title" style="margin-left: 2.5%;"><?php echo(__("Model query")); ?></h2>
+            <input type="hidden" name="dbt_expected_result" id="dbt_expected_result"/>
+            <textarea id="dbt_model_query_sql_editor_content" name="dbt_model_query_sql_editor_content" style="display: none;" readonly></textarea>
+			<div style="display: flex;">
+                <div id="dbt_model_query_sql_editor" style="position: relative; flex: 1; height: 60vmin; width: 50%; margin-left: 2.5%; border-radius: 2vmin;"></div>
+                <div style="margin-left: 2.5%; margin-right: 2.5%; flex: 1; max-width: 45%; overflow: auto;">
+                    <h5>Query result</h5>
+
+                    <div id="dbt_query_status">
+                        Select a database and enter a query.
+                    </div>
+
+                    <div id="dbt_query_result"
+                        style="overflow: auto; max-height: 400px;">
+                    </div>
+                </div>
+            </div>
+            <script>
+				var editor = ace.edit("dbt_model_query_sql_editor");
+				editor.setTheme("ace/theme/<?php echo(str_replace('.css', '', $settings->{'code_editor_theme'})); ?>");
+				editor.session.setMode("ace/mode/sql");
+
+                function create_sql_worker()
+                {
+                    const code = `
+                        importScripts(
+                            ${JSON.stringify(
+                                new URL(
+                                    "/include/js/sql.js/dist/sql-wasm.js",
+                                    window.location.origin
+                                ).href
+                            )}
+                        );
+
+                        self.onmessage = async function(event)
+                        {
+                            let db;
+
+                            try {
+                                const SQL = await initSqlJs({
+                                    locateFile: name =>
+                                        ${JSON.stringify(window.location.origin)}
+                                        + "/include/js/sql.js/dist/" + name
+                                });
+
+                                db = new SQL.Database(
+                                    new Uint8Array(
+                                        await event.data.file.arrayBuffer()
+                                    )
+                                );
+
+                                db.run("PRAGMA trusted_schema = OFF");
+                                db.run("PRAGMA query_only = ON");
+
+                                let columns = [];
+                                let rows = [];
+                                let statements = 0;
+                                let truncated = false;
+
+                                for (const stmt of db.iterateStatements(
+                                    event.data.query
+                                )) {
+                                    if (++statements !== 1) {
+                                        throw new Error("Only one statement allowed");
+                                    }
+
+                                    columns = stmt.getColumnNames();
+
+                                    if (!columns.length || columns.length > 100) {
+                                        throw new Error("Invalid column count");
+                                    }
+
+                                    while (stmt.step()) {
+                                        if (rows.length >= 100) {
+                                            truncated = true;
+                                            break;
+                                        }
+
+                                        rows.push(
+                                            stmt.get(null, {useBigInt: true}).map(v => {
+                                                if (v === null) {
+                                                    return "NULL";
+                                                }
+
+                                                if (v instanceof Uint8Array) {
+                                                    return "BLOB (" + v.length + " bytes)";
+                                                }
+
+                                                return String(v).slice(0, 200);
+                                            })
+                                        );
+                                    }
+                                }
+
+                                if (statements !== 1) {
+                                    throw new Error("Expected a query");
+                                }
+
+                                self.postMessage({
+                                    columns,
+                                    rows,
+                                    truncated
+                                });
+
+                            } catch (error) {
+                                self.postMessage({
+                                    error: error.message
+                                });
+                            } finally {
+                                if (db) {
+                                    db.close();
+                                }
+                            }
+                        };
+                    `;
+
+                    const blob = new Blob([code], {
+                        type: "application/javascript"
+                    });
+
+                    const url = URL.createObjectURL(blob);
+
+                    try {
+                        return new Worker(url);
+                    } finally {
+                        URL.revokeObjectURL(url);
+                    }
+                }
+
+                function render_sql_result(columns, rows)
+                {
+                    const container = document.getElementById(
+                        "dbt_query_result"
+                    );
+
+                    container.replaceChildren();
+
+                    const table = document.createElement("table");
+                    table.className = "table table-striped table-bordered";
+
+                    const header = table.createTHead().insertRow();
+
+                    for (const column of columns) {
+                        const th = document.createElement("th");
+                        th.textContent = column;
+                        header.appendChild(th);
+                    }
+
+                    const tbody = table.createTBody();
+
+                    for (const row of rows) {
+                        const tr = tbody.insertRow();
+
+                        for (const value of row) {
+                            tr.insertCell().textContent = value;
+                        }
+                    }
+
+                    container.appendChild(table);
+                }
+
+                let sqlPreviewTimer;
+                let sqlPreviewTimeout;
+                let sqlPreviewWorker;
+
+                function stop_sql_preview()
+                {
+                    clearTimeout(sqlPreviewTimer);
+                    clearTimeout(sqlPreviewTimeout);
+
+                    if (sqlPreviewWorker) {
+                        sqlPreviewWorker.terminate();
+                        sqlPreviewWorker = null;
+                    }
+                }
+
+                function update_sql_preview()
+                {
+                    stop_sql_preview();
+
+                    const status = document.getElementById("dbt_query_status");
+                    const result = document.getElementById("dbt_query_result");
+
+                    const file = document.querySelector('input[name="dbt_database"]').files[0];
+
+                    const query = ace.edit(
+                        "dbt_model_query_sql_editor"
+                    ).getValue();
+
+                    result.replaceChildren();
+
+                    if (!file || !query.trim()) {
+                        status.textContent = "Select a database and enter a query.";
+                        return;
+                    }
+
+                    if (
+                        file.size === 0
+                        || file.size > 20000000
+                        || new TextEncoder().encode(query).length > 65535
+                    ) {
+                        status.textContent = "Invalid database or query size.";
+                        return;
+                    }
+
+                    status.textContent = "Waiting for input...";
+
+                    sqlPreviewTimer = setTimeout(function () {
+
+                        status.textContent = "Executing query...";
+
+                        let worker;
+
+                        try {
+                            worker = create_sql_worker();
+                        } catch (error) {
+                            status.textContent = error.message;
+                            return;
+                        }
+
+                        sqlPreviewWorker = worker;
+
+                        worker.onmessage = function (event) {
+                            if (sqlPreviewWorker !== worker) {
+                                return;
+                            }
+
+                            const data = event.data;
+
+                            if (data.error) {
+                                status.textContent = data.error;
+                            } else {
+                                render_sql_result(data.columns, data.rows);
+
+                                status.textContent = data.truncated
+                                    ? "Showing first 100 rows"
+                                    : data.rows.length + " rows returned";
+                            }
+
+                            stop_sql_preview();
+                        };
+
+                        worker.onerror = function () {
+                            if (sqlPreviewWorker === worker) {
+                                stop_sql_preview();
+                                status.textContent = "SQL preview failed.";
+                            }
+                        };
+
+                        sqlPreviewTimeout = setTimeout(function () {
+                            if (sqlPreviewWorker === worker) {
+                                stop_sql_preview();
+                                status.textContent = "Query execution timed out.";
+                            }
+                        }, 5000);
+
+                        worker.postMessage({file, query});
+
+                    }, 600);
+                }
+
+                function encode_sql_value(value)
+                {
+                    if (typeof value === "bigint") {
+                        return value.toString();
+                    }
+
+                    if (typeof value === "number") {
+                        if (!Number.isFinite(value)) {
+                            throw new Error("Non-finite SQL result");
+                        }
+
+                        if (Object.is(value, -0)) {
+                            return "-0.0";
+                        }
+
+                        const number = String(value);
+
+                        return /[.eE]/.test(number)
+                            ? number
+                            : number + ".0";
+                    }
+
+                    if (value instanceof Uint8Array) {
+                        const hex = Array.from(value, b =>
+                            b.toString(16).padStart(2, "0")
+                        ).join("");
+
+                        return JSON.stringify({blob_hex: hex});
+                    }
+
+                    if (value === null || typeof value === "string") {
+                        return JSON.stringify(value);
+                    }
+
+                    throw new Error("Unsupported SQL result value");
+                }
+
+                ace.edit("dbt_model_query_sql_editor")
+                    .session.on("change", update_sql_preview);
+
+                document.querySelector('input[name="dbt_database"]')
+                    .addEventListener("change", update_sql_preview);
+
+                async function generate_sql_result(file, query)
+                {
+                    const SQL = await initSqlJs({
+                        locateFile: name => "/include/js/sql.js/dist/" + name
+                    });
+
+                    const db = new SQL.Database(
+                        new Uint8Array(await file.arrayBuffer())
+                    );
+
+                    try {
+                        db.run("PRAGMA trusted_schema = OFF");
+                        db.run("PRAGMA query_only = ON");
+
+                        let columns = 0;
+                        let statements = 0;
+                        const rows = [];
+
+                        for (const stmt of db.iterateStatements(query)) {
+                            if (++statements !== 1) {
+                                throw new Error("Only one statement allowed");
+                            }
+
+                            columns = stmt.getColumnNames().length;
+
+                            while (stmt.step()) {
+                                const row = stmt.get(null, {useBigInt: true});
+
+                                rows.push(
+                                    "[" + row.map(encode_sql_value).join(",") + "]"
+                                );
+                            }
+                        }
+
+                        if (statements !== 1 || columns === 0) {
+                            throw new Error("Expected a result set");
+                        }
+
+                        rows.sort();
+
+                        return `{"columns":${columns},"rows":[${rows.join(",")}]}`;
+
+                    } finally {
+                        db.close();
+                    }
+                }
+            </script>
             <br />
             <br />
         </div>
@@ -514,6 +872,8 @@ if ($isfound != 1) {
                 document.getElementById('ctf_flag').style.display = 'none';
                 document.getElementById('test_questions_single').style.display = 'none';
                 document.getElementById('test_questions_multiple').style.display = 'none';
+                document.getElementById('dbt_database_file').style.display = 'none';
+                document.getElementById('dbt_model_query').style.display = 'none';
             } else if(parseInt(x)===2) {
                 document.getElementById('problem_type').value = 2;
                 document.getElementById('alg_pdf').style.display = 'none';
@@ -523,6 +883,8 @@ if ($isfound != 1) {
                 document.getElementById('ctf_flag').style.display = 'block';
                 document.getElementById('test_questions_single').style.display = 'none';
                 document.getElementById('test_questions_multiple').style.display = 'none';
+                document.getElementById('dbt_database_file').style.display = 'none';
+                document.getElementById('dbt_model_query').style.display = 'none';
             }  else if(parseInt(x)===3) {
                 document.getElementById('problem_type').value = 3;
                 document.getElementById('alg_pdf').style.display = 'none';
@@ -532,6 +894,8 @@ if ($isfound != 1) {
                 document.getElementById('ctf_flag').style.display = 'none';
                 document.getElementById('test_questions_single').style.display = 'block';
                 document.getElementById('test_questions_multiple').style.display = 'none';
+                document.getElementById('dbt_database_file').style.display = 'none';
+                document.getElementById('dbt_model_query').style.display = 'none';
             } else if(parseInt(x)===4) {
                 document.getElementById('problem_type').value = 4;
                 document.getElementById('alg_pdf').style.display = 'none';
@@ -541,6 +905,8 @@ if ($isfound != 1) {
                 document.getElementById('ctf_flag').style.display = 'none';
                 document.getElementById('test_questions_single').style.display = 'none';
                 document.getElementById('test_questions_multiple').style.display = 'block';
+                document.getElementById('dbt_database_file').style.display = 'none';
+                document.getElementById('dbt_model_query').style.display = 'none';
             } else if(parseInt(x)===5) {
                 document.getElementById('problem_type').value = 5;
                 document.getElementById('alg_pdf').style.display = 'block';
@@ -550,6 +916,19 @@ if ($isfound != 1) {
                 document.getElementById('ctf_flag').style.display = 'none';
                 document.getElementById('test_questions_single').style.display = 'none';
                 document.getElementById('test_questions_multiple').style.display = 'none';
+                document.getElementById('dbt_database_file').style.display = 'none';
+                document.getElementById('dbt_model_query').style.display = 'none';
+            } else if(parseInt(x)===8) {
+                document.getElementById('problem_type').value = 8;
+                document.getElementById('alg_pdf').style.display = 'block';
+                document.getElementById('alg_tests').style.display = 'none';
+                document.getElementById('ctf_template_customization').style.display = 'none';
+                document.getElementById('ctf_template').style.display = 'none';
+                document.getElementById('ctf_flag').style.display = 'none';
+                document.getElementById('test_questions_single').style.display = 'none';
+                document.getElementById('test_questions_multiple').style.display = 'none';
+                document.getElementById('dbt_database_file').style.display = 'block';
+                document.getElementById('dbt_model_query').style.display = 'block';
             } else {
                 return -1;
             }
@@ -561,7 +940,7 @@ if ($isfound != 1) {
     </script>
     <div class="window">
         <br />
-        <a class="forminput_a" id="button_1" onClick="document.getElementById('newproblemform').submit();" style="display: none; float: right; margin-right: 2.5%;"><i class="fa fa-plus"></i>&nbsp;&nbsp;<?php echo(__("Add new problem")); ?></a>
+        <a class="forminput_a" id="button_1" onClick="submit_problem();" style="display: none; float: right; margin-right: 2.5%;"><i class="fa fa-plus"></i>&nbsp;&nbsp;<?php echo(__("Add new problem")); ?></a>
         <a class="forminput_a" href="index.php?p=channel&id=<?php echo($setid); ?>" style="float: right; margin-right: 2.5%;"><i class="fa fa-close"></i>&nbsp;&nbsp;<?php echo(__("Cancel")); ?></a>
         <br style="clear: both;" />
         <br />
@@ -599,6 +978,31 @@ if ($isfound != 1) {
                         document.getElementById('c_1').classList.remove("data-valid");
                     }
                     check_data();
+                }
+
+                async function submit_problem()
+                {
+                    if (document.getElementById("problem_type").value === "8")
+                    {
+                        const query = ace.edit(
+                            "dbt_model_query_sql_editor"
+                        ).getValue();
+
+                        const file = document.querySelector('input[name="dbt_database"]').files[0];
+
+                        const result = await generate_sql_result(file, query);
+
+                        document.getElementById(
+                            "dbt_model_query_sql_editor_content"
+                        ).value = query;
+
+                        document.getElementById(
+                            "dbt_expected_result"
+                        ).value = result;
+                    }
+
+                    document.getElementById("newproblemform").submit();
+
                 }
             </script>
         </fieldset>

@@ -29,7 +29,7 @@ if (
 
 switch ($_GET['mode']) {
     case "pdffile":
-        if (isset($problem_data['type']) && ($problem_data['type'] == 1 || $problem_data['type'] == 5)) {
+        if (isset($problem_data['type']) && in_array((int)$problem_data['type'], [1, 5, 8], true)) {
             header("Content-type: application/pdf");
             $root_path = __DIR__ . '/../../../include/worker/alg/' . $cid . "/pdf/";
             if (file_exists($root_path . $cid . ".pdf")) {

@@ -400,11 +400,14 @@ if (has_permission('main.channels.create_problemset')) {
                                         case 7:
                                             $contenttype = content_type_identification('art');
                                             break;
+                                        case 8:
+                                            $contenttype = content_type_identification('dbt');
+                                            break;
                                         default:
                                             $contenttype = content_type_identification('unk');
                                             break;
                                     }
-                                    if ($row['type'] <= 5) {
+                                    if ($row['type'] <= 5 || $row['type']==8) {
                                         $cdb_query = $pdo->prepare('SELECT COUNT(*) AS attempts FROM SUBMISSIONS WHERE problem_id=:pid AND user_id=:uid AND mode=1');
                                         $cdb_query->execute(['pid' => $row['CONTENT_ID'], 'uid' => $_SESSION['AUTH_ID']]);
                                         $ctx = $cdb_query->fetch();

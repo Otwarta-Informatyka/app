@@ -112,6 +112,7 @@ if (($row = $db_query->fetch()) && !(check_problemset_availability($row['problem
 }
 
 try {
+
     if ($sid && has_permission('main.solutions.exec.recheck')) {
         $db_query = $pdo->prepare('SELECT * FROM SUBMISSIONS WHERE SUBMISSION_ID=:sid');
         $db_query->execute(['sid' => $sid]);
@@ -127,25 +128,24 @@ try {
         if (!$pid) {
             kick();
         }
-        switch ($_POST['lang']) {
-            case "cpp":
-                $submission_lang = "cpp";
-                break;
-            case "py":
-                $submission_lang = "py";
-                break;
-            case "java":
-                $submission_lang = "java";
-                break;
-            case "rs":
-                $submission_lang = "rs";
-                break;
-            default:
-                $submission_lang = "py";
-                break;
-        }
+        $submission_lang = $_POST['lang'];
         $uid = $_SESSION['AUTH_ID'];
         $sendtext = $_POST['sendtext'];
+    }
+    switch ($submission_lang ?? null) {
+        case "cpp":
+        case "py":
+        case "java":
+        case "rs":
+            $resultdest = "algresult";
+            break;
+        case "sql":
+            $resultdest = "dbtresult";
+            break;
+        default:
+            $submission_lang = "py";
+            $resultdest = "algresult";
+            break;
     }
 } catch (Throwable $t) {
     extended_exception_handler($t);
@@ -171,15 +171,16 @@ if (isset($_GET['mode'])) {
     savesubmission($submission_id, $sendtext, $submission_lang);
 
     $tests = array();
+
     $db_query = $pdo->prepare('SELECT * FROM ALG_TEST_LIST WHERE problem_id=:pid');
     $db_query->execute(['pid' => $pid]);
 
-while ($row = $db_query->fetch()) {
-    array_push($tests, $row);
-}
-if (count($tests) < 1) {
-    kick();
-}
+    while ($row = $db_query->fetch()) {
+        array_push($tests, $row);
+    }
+    if (count($tests) < 1) {
+        kick();
+    }
 
 try {
     $myObj = new stdClass();
@@ -206,5 +207,5 @@ try {
     redirect("/app/index.php?p=search&error");
 }
 
-    redirect("index.php?p=algresult&sid=" . $submission_id);
+    redirect("index.php?p=" . $resultdest . "&sid=" . $submission_id);
     die;

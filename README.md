@@ -75,6 +75,7 @@ ESIT also supports:
 - writing tasks (with LaTeX support)
 - single choice tests
 - multiple choice tests
+- SQL-based problems
 
 ### Portal functions are disabled by default
 

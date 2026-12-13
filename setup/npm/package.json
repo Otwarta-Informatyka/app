@@ -19,7 +19,8 @@
     "package.json": "^2.0.1",
     "sortablejs": "^1.15.7",
     "tinymce": "^8.9.1",
-    "@videojs/html": "^10.0.1"
+    "@videojs/html": "^10.0.1",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
