@@ -461,7 +461,10 @@ if (has_permission('main.channels.create_problemset')) {
                             echo('<div class="channel_content_chapter_pinned" style="order: -9999;">' . htmlentities($set['title']));
                             if (!$availability['is_available']) {
                                 echo('&emsp;<small style="color: rgba(128, 128, 128, 1);"><i class=\'fas fa-lock\'></i> ' . __("Requires completion") . ': ' . htmlentities($availability['condition_title']) . '</small>');
-                            } elseif (in_array(0, $set_results[$set['SET_ID']]) || count($set_results[$set['SET_ID']]) == 0) {
+                            } elseif (
+                                empty($set_results[$set['SET_ID']])
+                                || min($set_results[$set['SET_ID']]) < 50
+                            ) {
                                 echo('&emsp;<small style="color: rgba(218, 130, 6, 1);"><i class=\'fas fa-rocket\'></i> ' . __("Started") . '</small>');
                             } else {
                                 echo('&emsp;<small style="color: rgba(14, 149, 109, 1);"><i class=\'fas fa-award\'></i> ' . __("Completed") . '</small>');

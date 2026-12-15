@@ -197,7 +197,7 @@ if ($isfound != 1) {
     </form>
     <div class="window">
         <br />
-        <a class="forminput_a" id="button_1" onClick="document.getElementById('newcontentform').submit();" style="display: none; float: right; margin-right: 2.5%;"><i class="fa fa-plus"></i>&nbsp;&nbsp;<?php echo(__("Add new content")); ?></a>
+        <a class="forminput_a" id="button_1" onClick="submit_content();" style="display: none; float: right; margin-right: 2.5%;"><i class="fa fa-plus"></i>&nbsp;&nbsp;<?php echo(__("Add new content")); ?></a>
         <a class="forminput_a" href="index.php?p=channel&id=<?php echo($setid); ?>" style="float: right; margin-right: 2.5%;"><i class="fa fa-close"></i>&nbsp;&nbsp;<?php echo(__("Cancel")); ?></a>
         <br style="clear: both;" />
         <br />
@@ -210,10 +210,37 @@ if ($isfound != 1) {
                     {
                         if(e>0)
                         {
-                            document.getElementById('art_content_hidden').value = tinymce.activeEditor.getContent(); 
                             document.getElementById('button_1').style.display = 'block';
                         } else {
                             document.getElementById('button_1').style.display = 'none';
+                        }
+                    }
+
+                    async function submit_content()
+                    {
+                        const button = document.getElementById('button_1');
+                        button.style.pointerEvents = 'none';
+
+                        try {
+                            if (document.getElementById('content_type').value === '7') {
+                                const editor = tinymce.get('content_area');
+
+                                const uploads = await editor.uploadImages();
+
+                                if (uploads.some(upload => !upload.status)) {
+                                    throw new Error("Image upload failed");
+                                }
+
+                                document.getElementById('art_content_hidden').value =
+                                    editor.getContent();
+                            }
+
+                            document.getElementById('newcontentform').submit();
+
+                        } catch (error) {
+                            console.error(error);
+                            alert(error.message);
+                            button.style.pointerEvents = 'auto';
                         }
                     }
 
