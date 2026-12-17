@@ -1,5 +1,20 @@
 <?php
-    $db_query = $pdo->prepare('SELECT CONTENT.CONTENT_ID AS id, CONTENT.type AS type, CONTENT.problemset AS problemset, CONTENT.maxpoints AS maxpoints, CONTENT.title AS title, CONTENT.stars AS stars, CONTENT.publish_time AS publish_time, USERS.name AS authorname, USERS.surname AS authorsurname, CONTENT.maxattempts AS maxattempts FROM CONTENT INNER JOIN USERS ON USERS.USER_ID=CONTENT.author_id WHERE CONTENT.CONTENT_ID=:pid');
+    $db_query = $pdo->prepare('SELECT CHANNELS.CHANNEL_ID AS cid, 
+            CONTENT.CONTENT_ID AS id, 
+            CONTENT.type AS type, 
+            CONTENT.problemset AS problemset, 
+            CONTENT.maxpoints AS maxpoints, 
+            CONTENT.title AS title, 
+            CONTENT.stars AS stars, 
+            CONTENT.publish_time AS publish_time, 
+            USERS.name AS authorname, 
+            USERS.surname AS authorsurname, 
+            CONTENT.maxattempts AS maxattempts 
+        FROM CONTENT 
+        INNER JOIN USERS ON USERS.USER_ID=CONTENT.author_id 
+        INNER JOIN PROBLEMSETS ON CONTENT.problemset=PROBLEMSETS.SET_ID 
+        INNER JOIN CHANNELS ON PROBLEMSETS.channel_id=CHANNELS.CHANNEL_ID 
+        WHERE CONTENT.CONTENT_ID=:pid');
     $db_query->execute(['pid' => filter_var($_GET['id'], FILTER_VALIDATE_INT)]);
     $isfound = 0;
 while ($row = $db_query->fetch()) {
@@ -13,6 +28,7 @@ while ($row = $db_query->fetch()) {
     $problemtype = $row['type'];
     $problemset = $row['problemset'];
     $problemstars = $row['stars'];
+    $channelid = $row['cid'];
 }
 
 if ($isfound != 1 or (strtotime($publishtime) > strtotime("now") and !has_permission('main.display.all_resources')) or (!(check_problemset_availability($problemset, $pdo)['is_available']) and !has_permission('main.display.all_resources'))) {
@@ -38,6 +54,8 @@ if ($isfound != 1 or (strtotime($publishtime) > strtotime("now") and !has_permis
         opacity: 0.8;
     }
 </style>
+
+<a href="/app/index.php?p=channel&id=<?php echo($channelid); ?>" class="star_box" style="right: auto; margin-left: 1.5vmax;"><i class="fa-solid fa-turn-up"></i>&nbsp;<?php echo(__("Return to") . " channel") ?></a>
 
 <form id="content_star_form" method="POST" action="process.php?r=star_content&id=<?php echo($problemid); ?>">
     <input name="csrf_token" type="hidden" value="<?php echo($_SESSION['CSRF_TOKEN']); ?>" />

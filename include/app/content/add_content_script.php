@@ -21,7 +21,7 @@ function process_content_check($file, $mode): bool
     try {
         $restricted_extensions = ['php', 'php3', 'php4', 'php5', 'phtml', 'pl', 'cgi', '.htaccess'];
         $file_extension = strtolower(pathinfo(basename($file["name"]), PATHINFO_EXTENSION));
-        $check = filesize($file["tmp_name"]);
+        $check = StorageHandler::size($file["tmp_name"]);
 
         if (in_array($file_extension, $restricted_extensions, true)) {
             return false;
@@ -45,7 +45,7 @@ function process_content_save($file, $mode, $cid): ?string
         $target_file = __DIR__ . '/../../../include/storage/video/' . $cid . "/" . basename($file["name"]);
         $file_type = strtolower(pathinfo($target_file, PATHINFO_EXTENSION));
         $target_file = __DIR__ . '/../../../include/storage/video/' . $cid . "/" . $cid . "." . $file_type;
-        $check = filesize($file["tmp_name"]);
+        $check = StorageHandler::size($file["tmp_name"]);
 
         if (file_exists($target_file)) {
             throw new Exception("File already exists.");
@@ -117,7 +117,7 @@ switch ($_POST['content_type']) {
                 $pdo->rollBack();
             }
             if (file_exists(__DIR__ . '/../../../include/storage/video/' . $content_id . "/")) {
-                delete_directory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/");
+                StorageHandler::deleteDirectory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/");
             }
             extended_exception_handler($t);
             redirect("index.php?p=search&error");
@@ -134,8 +134,8 @@ switch ($_POST['content_type']) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            if (file_exists(delete_directory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/"))) {
-                delete_directory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/");
+            if (file_exists(StorageHandler::deleteDirectory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/"))) {
+                StorageHandler::deleteDirectory(__DIR__ . '/../../../include/storage/video/' . $content_id . "/");
             }
             extended_exception_handler($t);
             redirect("index.php?p=search&error");

@@ -82,29 +82,29 @@ try {
     ]);
 }
 
-    # copy_directory():
+    # StorageHandler::copyDirectory():
 try {
-    if (!copy_directory(__DIR__ . "/../tests_temp/dir_A", __DIR__ . "/../tests_temp/dir_B/copied")) {
+    if (!StorageHandler::copyDirectory(__DIR__ . "/../tests_temp/dir_A", __DIR__ . "/../tests_temp/dir_B/copied")) {
         throw new Exception();
     }
 } catch (Throwable $t) {
     extended_exception_handler($t);
     array_push($results, [
         "category" => "error",
-        "content" => "copy_directory() doesn't work as expected!"
+        "content" => "StorageHandler::copyDirectory() doesn't work as expected!"
     ]);
 }
 
-    # delete_directory():
+    # StorageHandler::deleteDirectory():
 try {
-    if (!delete_directory(__DIR__ . "/../tests_temp/dir_B/copied")) {
+    if (!StorageHandler::deleteDirectory(__DIR__ . "/../tests_temp/dir_B/copied")) {
         throw new Exception();
     }
 } catch (Throwable $t) {
     extended_exception_handler($t);
     array_push($results, [
         "category" => "error",
-        "content" => "delete_directory() doesn't work as expected!"
+        "content" => "StorageHandler::deleteDirectory() doesn't work as expected!"
     ]);
 }
 

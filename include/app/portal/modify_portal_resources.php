@@ -13,7 +13,7 @@ function validate_uploaded_file(
             return false;
         }
 
-        $actual_size = filesize($file['tmp_name']);
+        $actual_size = StorageHandler::size($file['tmp_name']);
         if ($actual_size === false || $actual_size <= 0 || $actual_size > $max_size) {
             return false;
         }

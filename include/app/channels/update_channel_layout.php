@@ -9,7 +9,7 @@ if (!is_logged_in() || !has_permission('main.channels.update_channel_layout')) {
 
     $channel_id = filter_var($_GET['cid'], FILTER_VALIDATE_INT);
 
-    $raw_input = file_get_contents('php://input');
+    $raw_input = StorageHandler::get('php://input');
     $data = json_decode($raw_input, true);
 
 if ($channel_id && $data && isset($data['content'])) {

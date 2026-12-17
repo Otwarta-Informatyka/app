@@ -33,7 +33,7 @@ switch ($_GET['mode']) {
             header("Content-type: application/pdf");
             $root_path = __DIR__ . '/../../../include/worker/alg/' . $cid . "/pdf/";
             if (file_exists($root_path . $cid . ".pdf")) {
-                header("Content-Length: " . filesize($root_path . $cid . ".pdf"));
+                header("Content-Length: " . StorageHandler::size($root_path . $cid . ".pdf"));
                 readfile($root_path . $cid . ".pdf");
                 die;
             } else {
@@ -68,7 +68,7 @@ switch ($_GET['mode']) {
 
             if (file_exists($root_path . $file)) {
                 header("Content-type: application/octet-stream");
-                header("Content-Length: " . filesize($root_path . $file));
+                header("Content-Length: " . StorageHandler::size($root_path . $file));
                 header('Content-Disposition: attachment; filename="' . rawurlencode($file) . '"');
                 readfile($root_path . $file);
                 die;
@@ -87,7 +87,7 @@ switch ($_GET['mode']) {
             header("Content-type: video/mp4");
             $root_path = __DIR__ . '/../../../include/storage/video/' . $cid . "/";
             if (file_exists($root_path . $cid . ".mp4")) {
-                header("Content-Length: " . filesize($root_path . $cid . ".mp4"));
+                header("Content-Length: " . StorageHandler::size($root_path . $cid . ".mp4"));
                 readfile($root_path . $cid . ".mp4");
                 die;
             } else {

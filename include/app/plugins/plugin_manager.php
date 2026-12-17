@@ -66,18 +66,18 @@ class PluginManager
                 mkdir($dest_path, 0755, true);
             }
 
-            $repo_content = file_get_contents($repo_url);
+            $repo_content = StorageHandler::get($repo_url);
             if (!empty($repo_content)) {
-                file_put_contents($dest_path . "/" . $branch . ".zip", $repo_content);
+                StorageHandler::put($dest_path . "/" . $branch . ".zip", $repo_content);
             }
 
-            if (extract_zip($dest_path . "/" . $branch . ".zip", __DIR__ . '/../../plugins/')) {
-                unlink($dest_path . "/" . $branch . ".zip");
-                delete_directory($dest_path);
+            if (StorageHandler::extractZip($dest_path . "/" . $branch . ".zip", __DIR__ . '/../../plugins/')) {
+                StorageHandler::delete($dest_path . "/" . $branch . ".zip");
+                StorageHandler::deleteDirectory($dest_path);
                 rename($dest_path . "-" . $branch, $dest_path);
                 return true;
             } else {
-                delete_directory($dest_path);
+                StorageHandler::deleteDirectory($dest_path);
                 return false;
             }
         } catch (Throwable $t) {

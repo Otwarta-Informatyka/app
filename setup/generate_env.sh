@@ -39,6 +39,8 @@ MYSQL_USER=esit_db
 MYSQL_PASSWORD=${MYSQL_PASSWORD}
 
 # redis container
+REDIS_HOST=redis
+REDIS_PORT=6379
 REDIS_PASSWORD=${REDIS_DEFAULT_PASS}
 
 # rabbitmq container

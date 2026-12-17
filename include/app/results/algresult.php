@@ -300,7 +300,7 @@ if ($row['is_in_dlq'] == 1) {
         color: var(--text);">
         <code>
             <pre style="overflow: auto;"><?php
-                $codefile = fopen(__DIR__ . "/../../worker/solutions/" . $row['SUBMISSION_ID'] . "/code/" . $row['SUBMISSION_ID'] . "." . $row['submission_lang'], 'r');
+                $codefile = StorageHandler::fopen(__DIR__ . "/../../worker/solutions/" . $row['SUBMISSION_ID'] . "/code/" . $row['SUBMISSION_ID'] . "." . $row['submission_lang'], 'r');
             while (!feof($codefile)) {
                 echo(htmlentities(fgets($codefile)));
             }

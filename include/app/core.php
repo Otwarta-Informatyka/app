@@ -57,6 +57,12 @@ if ($is_https) {
     );
 
     ###############################################
+    #             include handlers                #
+    ###############################################
+
+    include_once(__DIR__ . "/handlers/StorageHandler.php");
+
+    ###############################################
     #            database connection              #
     ###############################################
 
@@ -75,7 +81,7 @@ if ($is_https) {
     }
 
     $redis = new Redis();
-    $redis->connect('redis', 6379);
+    $redis->connect($_ENV['REDIS_HOST'], $_ENV['REDIS_PORT']);
     $redis->auth($_ENV['REDIS_PASSWORD']);
 
     ###############################################
@@ -90,7 +96,7 @@ if ($is_https) {
         "style-src 'self' 'unsafe-inline'; " .
         "img-src 'self' data: blob: https:; " .
         "font-src 'self' data:; " .
-        "connect-src 'self'; " .
+        "connect-src 'self' https://api.github.com; " .
         "media-src 'self' blob:; " .
         "object-src 'none'; " .
         "base-uri 'self'; " .
@@ -349,6 +355,7 @@ if ($is_https) {
 
         return false;
     }
+
     function get_real_client_ip(): string
     {
         $remote_addr = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
@@ -425,122 +432,6 @@ if ($is_https) {
         return true;
     }
 
-    function copy_directory(
-        string $src,
-        string $dst
-    ): bool {
-        $dir = opendir($src);
-        try {
-            mkdir($dst, 0755, true);
-        } catch (Throwable $t) {
-            extended_exception_handler($t);
-            closedir($dir);
-            return false;
-        }
-
-        try {
-            while (false !== ($file = readdir($dir))) {
-                if (($file != '.') && ($file != '..')) {
-                    if (is_dir($src . '/' . $file)) {
-                        copy_directory($src . '/' . $file, $dst . '/' . $file);
-                    } else {
-                        copy($src . '/' . $file, $dst . '/' . $file);
-                    }
-                }
-            }
-            closedir($dir);
-        } catch (Throwable $t) {
-            extended_exception_handler($t);
-            closedir($dir);
-            return false;
-        }
-        return true;
-    }
-
-    function delete_directory(string $dir): bool
-    {
-        if (!is_dir($dir)) {
-            return false;
-        }
-
-        $files = array_diff(scandir($dir), array('.', '..'));
-
-        foreach ($files as $file) {
-            $path = "$dir/$file";
-            (is_dir($path)) ? delete_directory($path) : unlink($path);
-        }
-
-        return rmdir($dir);
-    }
-
-    function extract_zip(
-        string $path,
-        string $dest,
-        int $max_files = 10000,
-        int $max_uncompressed_size = 1024 * 1024 * 512,
-        int $max_zip_size = 1024 * 1024 * 128
-    ): bool {
-
-        $file_size = filesize($path);
-        if ($file_size === false || $file_size > $max_zip_size) {
-            return false;
-        }
-
-        $zip = new ZipArchive();
-        if ($zip->open($path) !== true) {
-            return false;
-        }
-
-        $real_base_dir = realpath($dest);
-        if ($real_base_dir === false) {
-            $zip->close();
-            return false;
-        }
-
-        if ($zip->numFiles > $max_files) {
-            $zip->close();
-            return false;
-        }
-
-        $total_size = 0;
-
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $stat = $zip->statIndex($i);
-            $filename = $zip->getNameIndex($i);
-
-            if ($stat === false || $filename === false) {
-                $zip->close();
-                return false;
-            }
-
-            if (strpos($filename, '../') !== false || strpos($filename, '..\\') !== false) {
-                $zip->close();
-                return false;
-            }
-
-            if (strpos($filename, '/') === 0 || strpos($filename, '\\') === 0) {
-                $zip->close();
-                return false;
-            }
-
-            $size = (int)($stat['size'] ?? 0);
-            if ($size < 0) {
-                $zip->close();
-                return false;
-            }
-
-            $total_size += $size;
-            if ($total_size > $max_uncompressed_size) {
-                $zip->close();
-                return false;
-            }
-        }
-
-        $success = $zip->extractTo($real_base_dir);
-        $zip->close();
-        return $success;
-    }
-
     function load_img_input(
         ?array $img = null,
         ?string $target_root_dir = null
@@ -583,7 +474,7 @@ if ($is_https) {
 
             if (
                 getimagesize($img["tmp_name"]) == false
-                || ($img["size"] > 20000000 || filesize($img["tmp_name"]) > 20000000)
+                || ($img["size"] > 20000000 || StorageHandler::size($img["tmp_name"]) > 20000000)
                 || !array_key_exists($mime_type, $allowed_types)
             ) {
                 log_insert('debug', get_real_client_ip(), 'load_img_input(): Improper file format', 'load_img_input(): Improper file format');
@@ -700,7 +591,7 @@ if ($is_https) {
         }
         $required_set_id = $condition->id;
 
-        $db_query = $pdo->prepare('SELECT CONTENT_ID, maxpoints FROM CONTENT WHERE problemset = :pid');
+        $db_query = $pdo->prepare('SELECT CONTENT_ID, maxpoints FROM CONTENT WHERE problemset = :pid AND type IN (1, 2, 3, 4, 5, 8)');
         $db_query->execute(['pid' => $required_set_id]);
         $problems = $db_query->fetchAll();
 

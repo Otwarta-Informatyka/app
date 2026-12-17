@@ -86,7 +86,7 @@ function process_alg_check(
             return false;
         }
 
-        $actual_size = filesize($file['tmp_name']);
+        $actual_size = StorageHandler::size($file['tmp_name']);
         if ($actual_size === false || $actual_size <= 0 || $actual_size > $max_size) {
             return false;
         }
@@ -482,7 +482,7 @@ try {
             throw new Exception("Invalid SQLite file");
         }
 
-        $header = file_get_contents($_FILES['dbt_database']['tmp_name'], false, null, 0, 16);
+        $header = StorageHandler::get($_FILES['dbt_database']['tmp_name'], false, null, 0, 16);
 
         if ($header !== "SQLite format 3\0") {
             throw new Exception("Invalid SQLite header");
@@ -576,7 +576,7 @@ try {
         $expected .= "\n";
 
         if (
-            file_put_contents($temporary, $expected)
+            StorageHandler::put($temporary, $expected)
                 !== strlen($expected)
             || !rename($temporary, $output_file)
         ) {

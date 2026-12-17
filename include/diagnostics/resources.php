@@ -4,7 +4,7 @@ function getMemory(): array
 {
     $mem = [];
     if (is_readable('/proc/meminfo')) {
-        $content = file_get_contents('/proc/meminfo');
+        $content = StorageHandler::get('/proc/meminfo');
         preg_match_all('/(\w+):\s+(\d+)\s/', $content, $matches);
         $mem = array_combine($matches[1], $matches[2]);
     }
@@ -14,8 +14,8 @@ function getMemory(): array
 function getNumOfCPUs(): int
 {
     $CPUs = -1;
-    if (is_file('/proc/cpuinfo')) {
-        $cpufile = file_get_contents('/proc/cpuinfo');
+    if (StorageHandler::exists('/proc/cpuinfo')) {
+        $cpufile = StorageHandler::get('/proc/cpuinfo');
         preg_match_all('/^processor/m', $cpufile, $matches);
         $CPUs = count($matches[0]);
     }

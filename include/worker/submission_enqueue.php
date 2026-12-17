@@ -35,7 +35,7 @@ function savesubmission($submission_id, $content, $submission_lang): bool
         chmod(__DIR__ . "/solutions/" . $submission_id . "/time", 0755);
         chmod(__DIR__ . "/solutions/" . $submission_id . "/output", 0755);
 
-        $codefile = fopen(__DIR__ . "/solutions/" . $submission_id . "/code/" . $submission_id . "." . $submission_lang, "w");
+        $codefile = StorageHandler::fopen(__DIR__ . "/solutions/" . $submission_id . "/code/" . $submission_id . "." . $submission_lang, "w");
         fwrite($codefile, $content);
         fclose($codefile);
 
@@ -84,7 +84,7 @@ function zip_submission($submission_id): string
                         if ($next_file == '.' || $next_file == '..') {
                             continue;
                         }
-                        if (is_file($pathdir . $file . "/" . $next_file)) {
+                        if (StorageHandler::exists($pathdir . $file . "/" . $next_file)) {
                             $zip -> addFile($pathdir . $file . "/" . $next_file, $file . "/" . $next_file);
                         }
                     }
@@ -119,7 +119,7 @@ try {
             $submission_lang = $recheck_submission['submission_lang'];
             $uid = $recheck_submission['user_id'];
             $pid = $recheck_submission['problem_id'];
-            $sendtext = file_get_contents(__DIR__ . "/solutions/" . $sid . "/code/" . $sid . "." . $submission_lang);
+            $sendtext = StorageHandler::get(__DIR__ . "/solutions/" . $sid . "/code/" . $sid . "." . $submission_lang);
         } else {
             kick();
         }
@@ -192,7 +192,7 @@ try {
     $myObj->tests = $tests;
     $myObj->listenerUrl = get_misc_value('general_url');
     $myObj->submission_time = date('Y-m-d H:i:s');
-    $myObj->submission_file = base64_encode(file_get_contents(zip_submission($submission_id)));
+    $myObj->submission_file = base64_encode(StorageHandler::get(zip_submission($submission_id)));
 
     $data = json_encode($myObj);
     mqsend($rabbit_mq_host, $rabbit_mq_port, $rabbit_mq_user, $rabbit_mq_password, $data); #credentials from app/core.php

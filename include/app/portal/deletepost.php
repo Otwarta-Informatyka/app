@@ -17,7 +17,7 @@ try {
     $db_query->execute(['pid' => filter_var($_GET['id'], FILTER_VALIDATE_INT)]);
 
     if (file_exists($headerimagename) and $headerimagename != "img/placeholder.jpeg") {
-        unlink($headerimagename);
+        StorageHandler::delete($headerimagename);
     }
     redirect("index.php?p=portal");
 } catch (Throwable $t) {
